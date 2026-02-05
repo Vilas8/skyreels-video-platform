@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SkyReels Video Platform{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    {% block navbar %}
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="navbar-brand">
+                <span class="logo-icon">🎬</span>
+                SkyReels
+            </a>
+            <ul class="navbar-menu" id="navbarMenu">
+                <!-- Dynamically populated by JavaScript -->
+            </ul>
+        </div>
+    </nav>
+    {% endblock %}
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <script>
+        // Global utility functions
+        const API_URL = window.location.origin + '/api';
+        
+        function getToken() {
+            return localStorage.getItem('token');
+        }
+        
+        function setToken(token) {
+            localStorage.setItem('token', token);
+        }
+        
+        function removeToken() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+        }
+        
+        function getUser() {
+            const user = localStorage.getItem('user');
+            return user ? JSON.parse(user) : null;
+        }
+        
+        function setUser(user) {
+            localStorage.setItem('user', JSON.stringify(user));
+        }
+        
+        function isAuthenticated() {
+            return !!getToken();
+        }
+        
+        function showAlert(message, type = 'error') {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type}`;
+            alertDiv.textContent = message;
+            
+            const container = document.querySelector('.container');
+            if (container) {
+                container.insertBefore(alertDiv, container.firstChild);
+                setTimeout(() => alertDiv.remove(), 5000);
+            }
+        }
+        
+        async function fetchAPI(endpoint, options = {}) {
+            const token = getToken();
+            const headers = {
+                'Content-Type': 'application/json',
+                ...options.headers
+            };
+            
+            if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+            }
+            
+            const response = await fetch(`${API_URL}${endpoint}`, {
+                ...options,
+                headers
+            });
+            
+            const data = await response.json();
+            
+            if (!response.ok) {
+                throw new Error(data.error || 'Request failed');
+            }
+            
+            return data;
+        }
+        
+        // Update navbar based on auth status
+        function updateNavbar() {
+            const navbarMenu = document.getElementById('navbarMenu');
+            const user = getUser();
+            
+            if (isAuthenticated() && user) {
+                navbarMenu.innerHTML = `
+                    <li><a href="/dashboard">Dashboard</a></li>
+                    <li><a href="/generate">Generate Video</a></li>
+                    <li><a href="/settings">Settings</a></li>
+                    <li class="user-info">
+                        <span>${user.username}</span>
+                        <span class="credits">💰 ${user.credits}</span>
+                    </li>
+                    <li><a href="#" onclick="logout()">Logout</a></li>
+                `;
+            } else {
+                navbarMenu.innerHTML = `
+                    <li><a href="/">Home</a></li>
+                    <li><a href="/login">Login</a></li>
+                    <li><a href="/register">Register</a></li>
+                `;
+            }
+        }
+        
+        function logout() {
+            removeToken();
+            window.location.href = '/login';
+        }
+        
+        // Initialize navbar on page load
+        document.addEventListener('DOMContentLoaded', updateNavbar);
+    </script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
